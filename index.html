@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Podcast Room</title>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;1,300;1,600&family=DM+Mono:wght@300;400&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:      #f5f0e8;
+      --surface: #ede8de;
+      --border:  #d8d0c0;
+      --ink:     #1a1712;
+      --muted:   #8a8070;
+      --accent:  #b85c2a;
+      --accent2: #2a6b4a;
+      --accent3: #2a4a7a;
+      --radius:  12px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'DM Sans', sans-serif;
+      font-weight: 300;
+      min-height: 100vh;
+    }
+
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 100;
+    }
+
+    /* ── Header ── */
+    header {
+      padding: 56px 56px 40px;
+      border-bottom: 1.5px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: end;
+      gap: 24px;
+    }
+
+    .wordmark {
+      font-family: 'Fraunces', serif;
+      font-size: clamp(2.8rem, 6vw, 5rem);
+      font-weight: 300;
+      letter-spacing: -0.03em;
+      line-height: 0.95;
+    }
+    .wordmark em { font-style: italic; color: var(--accent); }
+
+    .header-sub {
+      margin-top: 14px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.7rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .sync-badge {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+    }
+
+    .dot {
+      display: inline-block;
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--accent2);
+      margin-right: 6px;
+      animation: blink 2.4s ease-in-out infinite;
+    }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    /* ── Stats bar ── */
+    .stats-bar {
+      padding: 14px 56px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 32px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+    .stats-bar strong { color: var(--ink); font-weight: 400; }
+
+    /* ── Main ── */
+    main { padding: 48px 56px 80px; }
+
+    /* ── Loading ── */
+    #loading-state { text-align: center; padding: 120px 24px; }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 20px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loading-state p {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* ── Empty ── */
+    #empty-state { display: none; text-align: center; padding: 120px 24px; }
+    #empty-state .empty-icon { font-size: 3rem; margin-bottom: 24px; opacity: 0.35; }
+    #empty-state h2 {
+      font-family: 'Fraunces', serif;
+      font-weight: 300;
+      font-size: 1.8rem;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    #empty-state p {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      line-height: 1.9;
+    }
+
+    /* ── Grid ── */
+    #podcast-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 2px;
+      background: var(--border);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    /* ── Card ── */
+    .card {
+      background: var(--bg);
+      padding: 32px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      transition: background 0.2s;
+      opacity: 0;
+      animation: riseIn 0.45s ease forwards;
+    }
+    @keyframes riseIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .card:hover { background: var(--surface); }
+
+    .card-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+    }
+    .ep-number {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .card-date {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.65rem;
+      color: var(--muted);
+    }
+
+    .card-title {
+      font-family: 'Fraunces', serif;
+      font-size: 1.25rem;
+      font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+
+    .card-filename {
+      font-family: 'DM Mono', monospace;
+      font-size: 0.67rem;
+      color: var(--muted);
+      word-break: break-all;
+    }
+
+    /* ── Google Drive Embed Player ── */
+    .player-wrap {
+      margin-top: 4px;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .player-wrap iframe {
+      width: 100%;
+      height: 80px;
+      border: none;
+      display: block;
+    }
+
+    /* ── Card footer ── */
+    .card-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      font-family: 'DM Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+    .gdrive-link {
+      color: var(--accent3);
+      text-decoration: none;
+      transition: opacity 0.15s;
+    }
+    .gdrive-link:hover { opacity: 0.65; }
+
+    /* ── Footer ── */
+    footer {
+      border-top: 1.5px solid var(--border);
+      padding: 24px 56px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      font-family: 'DM Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+
+    @media (max-width: 640px) {
+      header, .stats-bar, main, footer { padding-left: 24px; padding-right: 24px; }
+      header { grid-template-columns: 1fr; }
+      .sync-badge { align-items: flex-start; }
+      #podcast-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="wordmark">The <em>Podcast</em><br>Room</div>
+    <div class="header-sub">Powered by NotebookLM · Audio on Google Drive</div>
+  </div>
+  <div class="sync-badge">
+    <span><span class="dot"></span>Live</span>
+    <span id="last-updated">—</span>
+  </div>
+</header>
+
+<div class="stats-bar">
+  <span>Episodes: <strong id="ep-count">—</strong></span>
+  <span>Source: Google Drive</span>
+  <span>Host: GitHub Pages</span>
+</div>
+
+<main>
+  <div id="loading-state">
+    <div class="spinner"></div>
+    <p>Loading podcasts…</p>
+  </div>
+
+  <div id="empty-state">
+    <div class="empty-icon">🎙️</div>
+    <h2>No episodes yet</h2>
+    <p>
+      Upload an audio file (.mp3) to your Google Drive PODCAST folder.<br>
+      Then add its details to podcasts.json in GitHub.
+    </p>
+  </div>
+
+  <div id="podcast-grid" style="display:none;"></div>
+</main>
+
+<footer>
+  <span>© 2026 The Podcast Room</span>
+  <span>
+    Audio on <a href="https://drive.google.com" target="_blank">Google Drive</a>
+    &nbsp;·&nbsp;
+    Generated with <a href="https://notebooklm.google.com" target="_blank">NotebookLM</a>
+    &nbsp;·&nbsp;
+    Hosted on <a href="https://pages.github.com" target="_blank">GitHub Pages</a>
+  </span>
+</footer>
+
+<script>
+  function esc(str) {
+    return String(str)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  async function loadPodcasts() {
+    const grid    = document.getElementById('podcast-grid');
+    const empty   = document.getElementById('empty-state');
+    const loading = document.getElementById('loading-state');
+    const epCount = document.getElementById('ep-count');
+    const updated = document.getElementById('last-updated');
+
+    try {
+      const res  = await fetch(`podcasts.json?cb=${Date.now()}`);
+      const data = await res.json();
+
+      loading.style.display = 'none';
+
+      if (!Array.isArray(data) || data.length === 0) {
+        empty.style.display = 'block';
+        epCount.textContent = '0';
+        return;
+      }
+
+      epCount.textContent = data.length;
+      updated.textContent = new Date().toLocaleDateString('en-GB', {
+        day: 'numeric', month: 'short', year: 'numeric'
+      });
+
+      grid.style.display = 'grid';
+
+      data.forEach((pod, i) => {
+        const sizeMB = pod.size ? (pod.size / 1048576).toFixed(1) + ' MB' : '—';
+
+        // Google Drive embed/preview URL — works without redirect
+        const embedSrc = `https://drive.google.com/file/d/${esc(pod.id)}/preview`;
+
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.style.animationDelay = `${i * 0.07}s`;
+        card.innerHTML = `
+          <div class="card-header">
+            <span class="ep-number">EP ${String(i + 1).padStart(2, '0')}</span>
+            <span class="card-date">${esc(pod.date || '—')}</span>
+          </div>
+          <div class="card-title">${esc(pod.title)}</div>
+          <div class="card-filename">📄 ${esc(pod.filename)}</div>
+          <div class="player-wrap">
+            <iframe
+              src="${embedSrc}"
+              allow="autoplay"
+              loading="lazy"
+            ></iframe>
+          </div>
+          <div class="card-footer">
+            <span>${sizeMB}</span>
+            <a class="gdrive-link"
+               href="https://drive.google.com/file/d/${esc(pod.id)}/view"
+               target="_blank">↗ Open in Drive</a>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+
+    } catch (err) {
+      loading.style.display = 'none';
+      empty.style.display   = 'block';
+      epCount.textContent   = '0';
+      console.error('Could not load podcasts.json:', err);
+    }
+  }
+
+  loadPodcasts();
+</script>
+</body>
+</html>
